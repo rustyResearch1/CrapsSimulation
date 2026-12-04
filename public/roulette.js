@@ -72,14 +72,49 @@ const snd = {
 
 // ---------- board ----------
 const CELLS = {};  // bet key -> element showing my chips on it
+// ---------- what am I about to bet on? ----------
+// Hovering (mouse) or pressing (touch) a bet lights up every number it covers and names it with its payout.
+let aimKey = null, aimTimer = 0;
+const hint = h('div', { id: 'betHint', 'aria-live': 'polite' });
+document.body.append(hint);
+function unaim() {
+  clearTimeout(aimTimer);
+  if (!aimKey) return;
+  for (const el of document.querySelectorAll('#board .cov, #board .aim')) el.classList.remove('cov', 'aim');
+  $('#board').classList.remove('aiming'); hint.classList.remove('show');
+  aimKey = null;
+}
+function aim(key, holdMs) {
+  clearTimeout(aimTimer);
+  if (key !== aimKey && state) {
+    unaim();
+    const c = covers(key, state.wheel);
+    if (!c) return;
+    aimKey = key;
+    for (const n of c) CELLS['n:' + n]?.classList.add('cov');
+    CELLS[key]?.classList.add('aim');
+    $('#board').classList.add('aiming');
+    hint.replaceChildren(h('b', null, label(key)), h('span', null, `pays ${payout(key, state.wheel)} to 1`), h('span', null, c.length === 1 ? '1 number' : `${c.length} numbers`));
+    hint.classList.add('show');
+  }
+  if (holdMs) aimTimer = setTimeout(unaim, holdMs);
+}
+const aimOn = (key) => ({
+  click: () => tap(key),
+  pointerenter: (e) => { if (e.pointerType === 'mouse') aim(key); },
+  pointerleave: (e) => { if (e.pointerType === 'mouse') unaim(); },
+  pointerdown: (e) => { if (e.pointerType !== 'mouse') aim(key, 1500); },
+  focus: () => { if (!aimKey) aim(key, 2500); },
+});
+
 function cell(key, cls, text, style) {
-  const el = h('button', { class: 'cell ' + cls, style, on: { click: () => tap(key) } },
+  const el = h('button', { class: 'cell ' + cls, style, on: aimOn(key) },
     cls.includes('out') ? h('span', null, text) : text, h('span', { class: 'badge', hidden: '' }), h('span', { class: 'oth' }));
   CELLS[key] = el;
   return el;
 }
 function spot(key, x, y) {
-  const el = h('button', { class: 'hs', style: `left:${x * 100}%;top:${y * 100}%`, 'aria-label': label(key), on: { click: () => tap(key) } });
+  const el = h('button', { class: 'hs', style: `left:${x * 100}%;top:${y * 100}%`, 'aria-label': label(key), on: aimOn(key) });
   CELLS[key] = el;
   return el;
 }
@@ -148,7 +183,7 @@ function render() {
   $('#wheelName').textContent = state.wheel === 'american' ? 'Double zero' : 'Single zero';
 
   $('#players').replaceChildren(...state.players.map((x) => {
-    const net = x.bank + total(x.bets) - state.buyIn * (1 + x.rebuys);
+    const net = x.bank + total(x.bets) - (x.bought ?? state.buyIn * (1 + x.rebuys));
     return h('button', { class: 'pl' + (x.id === myId ? ' me' : '') + (x.connected ? '' : ' away'), on: { click: () => openSheet({ type: 'player', id: x.id }) } },
       h('div', { class: 'nm' }, x.name, x.id === myId ? ' (you)' : ''),
       h('div', { class: 'bk' }, money(x.bank)),
@@ -182,7 +217,7 @@ function render() {
     o.textContent = sum ? `${count}× ${money(sum)}` : '';
   }
 
-  const onTable = total(p.bets), net = p.bank + onTable - state.buyIn * (1 + p.rebuys);
+  const onTable = total(p.bets), net = p.bank + onTable - (p.bought ?? state.buyIn * (1 + p.rebuys));
   $('#bank').textContent = money(p.bank);
   $('#onTable').textContent = money(onTable);
   const netEl = $('#net'); netEl.textContent = signed(net); netEl.className = net > 0 ? 'pos' : net < 0 ? 'neg' : '';
@@ -317,9 +352,9 @@ function renderSheet() {
   if (sheet.type === 'player') {
     const x = state.players.find((q) => q.id === sheet.id);
     if (!x) return closeSheet();
-    const net = x.bank + total(x.bets) - state.buyIn * (1 + x.rebuys);
+    const net = x.bank + total(x.bets) - (x.bought ?? state.buyIn * (1 + x.rebuys));
     const list = h('div', { class: 'list' },
-      h('div', null, `Chips ${money(x.bank)} · on table ${money(total(x.bets))} · session ${signed(net)}${x.rebuys ? ` · ${x.rebuys} rebuy${x.rebuys > 1 ? 's' : ''}` : ''}`),
+      h('div', null, `Chips ${money(x.bank)} · on table ${money(total(x.bets))} · session ${signed(net)}${x.rebuys ? ` · bought in ${money(x.bought ?? 0)}` : ''}`),
       !x.connected && h('div', null, 'Away from the table'));
     const keys = Object.keys(x.bets);
     if (!keys.length) list.append(h('div', null, 'No bets on the table'));
@@ -343,7 +378,7 @@ function renderSheet() {
       h('button', { class: 'btn ghost', on: { click: () => openSheet({ type: 'guide', tab: 'bets' }) } }, 'Guide: bets, payouts & FAQ'),
       h('a', { class: 'btn ghost', href: '/lab?game=roulette&wheel=' + state.wheel, style: 'text-decoration:none;margin-top:9px' }, 'Strategy Lab: simulate a strategy'),
       h('button', { class: 'btn ghost', on: { click: () => { send({ t: 'clear' }); undo = []; closeSheet(); } } }, 'Take down all my bets'),
-      h('button', { class: 'btn ghost', on: { click: () => { send({ t: 'rebuy' }); closeSheet(); } } }, `Rebuy ${money(state.buyIn)} (when under ${money(state.buyIn / 2)})`),
+      chipLoader(send, closeSheet),
       h('button', { class: 'btn ghost', style: 'color:var(--lose)', on: { click: () => send({ t: 'leave' }) } }, 'Leave table')));
   } else if (sheet.type === 'fair') {
     wrap.append(head('Provably fair'), Fair.sheet(state, myId, send, renderSheet));

@@ -100,3 +100,10 @@
 .shoeN{right:6px;width:62px}.trayN{left:6px;width:62px}
 .shoeN.last{color:#ffb655}
 .countPill{position:absolute;left:8px;top:74px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:9px;background:rgba(0,0,0,.6);color:#fff;font-variant-numeric:tabular-nums}
+
+.seat.open .bspot{border-style:dashed;color:rgba(233,217,160,.9);font-size:16px}
+.seat.me .bspot:not(.has){border-color:var(--gold);color:var(--gold);font-size:16px}
+.seat .bspot:active{transform:scale(.92)}
+.myHand.tight{--cw:38px;--ch:54px;min-width:0;padding:6px 8px;gap:4px}
+.myHand.tight .meta{font-size:10.5px}
+.myHands{gap:6px}

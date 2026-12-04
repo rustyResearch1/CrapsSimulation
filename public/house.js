@@ -107,7 +107,7 @@ function render() {
     tile('Hold', pct(all.hold / all.handle, 2), `theory says ${pct(all.expected / all.handle, 2)} for this mix of bets`),
     tile('Expected win', susd(all.expected), `± ${usd(sd)} standard deviation`),
     tile('Luck', `${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(2)} SD`, Math.abs(z) < 2 ? `within the normal range; the house ran ${z >= 0 ? 'slightly hot' : 'slightly cold'}` : `outside the usual ±2 SD: ${z > 0 ? 'the house ran hot' : 'the players ran hot'}`),
-    tile('Traffic', num((d.tables.craps || 0) + (d.tables.roulette || 0)), `tables opened · ${num(d.seats)} seats taken · ${num(d.rebuys)} rebuys`));
+    tile('Traffic', num((d.tables.craps || 0) + (d.tables.roulette || 0)), `tables opened · ${num(d.seats)} seats taken · ${num(d.rebuys)} top-ups`));
 
   const chart = panel(h('p', { class: 'ctitle' }, 'House win over time'),
     h('p', { class: 'csub' }, 'Cumulative hold after each round with money at risk, against the theoretical expectation.'),

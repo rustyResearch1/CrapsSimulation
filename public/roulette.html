@@ -22,6 +22,17 @@
 .cell{position:relative;border:1px solid var(--line);margin:-.5px;display:grid;place-items:center;color:#fff;font-weight:800;overflow:hidden;
   transition:background .12s}
 .cell:active{filter:brightness(1.35)}
+.cell,.hs{cursor:pointer}
+/* aiming: the bet under the pointer, and every number it covers */
+#board.aiming .cell.num:not(.cov),#board.aiming .cell.zero:not(.cov){filter:brightness(.5) saturate(.7)}
+.cell.cov{box-shadow:inset 0 0 0 3px var(--gold);filter:brightness(1.25);z-index:1}
+.cell.aim{box-shadow:inset 0 0 0 3px #fff;z-index:1}
+.cell.cov.aim{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px var(--gold)}
+.cell.out.aim,.cell.col.aim{background:rgba(240,199,94,.28)}
+#betHint{position:fixed;left:50%;bottom:calc(var(--dock-h) + 58px);transform:translate(-50%,8px);z-index:30;display:flex;gap:10px;align-items:baseline;white-space:nowrap;
+  padding:8px 14px;border-radius:20px;background:#0c1814;border:1.5px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.6);font-size:12.5px;color:#d8e4dc;opacity:0;pointer-events:none;transition:opacity .12s,transform .12s}
+#betHint.show{opacity:1;transform:translate(-50%,0)}
+#betHint b{font-size:14px;color:var(--gold)}
 .cell.num{font:700 19px Georgia,serif}
 .cell.num.red{background:#a8241d}.cell.num.black{background:#141414}
 .cell.zero{background:#12843f;font:700 20px Georgia,serif}
@@ -34,8 +45,10 @@
 #zeros{grid-column:3/6;grid-row:1;display:flex}
 #zeros .cell{flex:1}
 #spots{grid-column:3/6;grid-row:2/14;position:relative;pointer-events:none;z-index:2}
-.hs{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;pointer-events:auto;display:grid;place-items:center}
-.hs:before{content:"";width:9px;height:9px;border-radius:50%;background:rgba(233,217,160,.5);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.hs{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;pointer-events:auto;display:grid;place-items:center}
+.hs:before{content:"";width:11px;height:11px;border-radius:50%;background:rgba(233,217,160,.75);box-shadow:0 0 0 1.5px rgba(0,0,0,.6);transition:width .1s,height .1s,background .1s}
+.hs.aim:before{width:18px;height:18px;background:var(--gold);box-shadow:0 0 0 2px #2a1c05,0 0 12px var(--gold)}
+.hs.aim{z-index:3}
 .hs.mine:before{display:none}
 .hs b{font-size:9.5px;font-weight:800;padding:2px 4px;border-radius:9px;background:var(--gold);color:#2a1c05;box-shadow:0 1px 3px rgba(0,0,0,.6);
   font-variant-numeric:tabular-nums;white-space:nowrap}

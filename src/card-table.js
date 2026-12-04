@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { Fair } from './fair.js';
 
+export const LOAD_MAX = 5000;
 export const MAX_PLAYERS = 8;
 const LOG = 40;
 
@@ -40,7 +41,7 @@ export class CardTable {
     let name = String(rawName || '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Player';
     const taken = new Set(this.players.map((p) => p.name.toLowerCase()));
     for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${name.replace(/ \d+$/, '')} ${i}`;
-    const player = { id: randomBytes(6).toString('hex'), token: randomBytes(16).toString('hex'), name, bank: this.buyIn, connected: true, rebuys: 0, lastNet: 0, seenAt: Date.now(), ...this.newSeat() };
+    const player = { id: randomBytes(6).toString('hex'), token: randomBytes(16).toString('hex'), name, bank: this.buyIn, bought: this.buyIn, connected: true, rebuys: 0, lastNet: 0, seenAt: Date.now(), ...this.newSeat() };
     this.players.push(player);
     this.say(`${name} sat down with $${this.buyIn}`);
     this.stats?.seated();
@@ -48,11 +49,13 @@ export class CardTable {
     return { player };
   }
   onDisconnect() {}
-  rebuy(player, onTable) {
-    if (player.bank + onTable >= this.buyIn / 2) return `Rebuy opens when you are under $${this.buyIn / 2}`;
-    player.bank += this.buyIn; player.rebuys++;
+  /** Free top-up: any whole amount up to $5,000, at any time. */
+  loadUp(player, raw) {
+    const amt = raw === undefined ? this.buyIn : raw;
+    if (!Number.isInteger(amt) || amt < 1 || amt > LOAD_MAX) return `Add between $1 and $${LOAD_MAX}`;
+    player.bank += amt; player.bought += amt; player.rebuys++;
     this.stats?.rebuy();
-    this.say(`${player.name} bought in for another $${this.buyIn}`);
+    this.say(`${player.name} added $${amt} in chips`);
     return null;
   }
   common(player, msg) {

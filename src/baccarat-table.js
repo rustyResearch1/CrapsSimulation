@@ -53,7 +53,7 @@ export class BaccaratTable extends CardTable {
         return placed ? null : 'No bets to repeat';
       }
       case 'deal': return this.deal(player);
-      case 'rebuy': return this.rebuy(player, sum(player.bets));
+      case 'rebuy': return this.loadUp(player, msg.amt);
       default: return 'Unknown action';
     }
   }
@@ -100,7 +100,7 @@ export class BaccaratTable extends CardTable {
 
   snapshot() {
     return { ...this.base(), dealGapMs: DEAL_GAP_MS, history: this.history, last: this.last,
-      players: this.players.map((p) => ({ id: p.id, name: p.name, bank: p.bank, bets: p.bets, connected: p.connected, rebuys: p.rebuys, lastNet: p.lastNet, canRepeat: Object.keys(p.lastBets).length > 0 })) };
+      players: this.players.map((p) => ({ id: p.id, name: p.name, bank: p.bank, bets: p.bets, connected: p.connected, rebuys: p.rebuys, bought: p.bought, lastNet: p.lastNet, canRepeat: Object.keys(p.lastBets).length > 0 })) };
   }
 }
 export { BETS };

@@ -50,7 +50,7 @@ export class RouletteTable {
       id: randomBytes(6).toString('hex'),
       token: randomBytes(16).toString('hex'),
       name, bank: this.buyIn, bets: {}, connected: true,
-      rebuys: 0, lastNet: 0, lastBets: {}, seenAt: Date.now(),
+      rebuys: 0, bought: this.buyIn, lastNet: 0, lastBets: {}, seenAt: Date.now(),
     };
     this.players.push(player);
     this.say(`${name} sat down with $${this.buyIn}`);
@@ -78,7 +78,7 @@ export class RouletteTable {
       case 'clear': return this.clear(player);
       case 'repeat': return this.repeat(player);
       case 'spin': return this.spin(player);
-      case 'rebuy': return this.rebuy(player);
+      case 'rebuy': return this.loadUp(player, msg.amt);
       case 'seed': return this.fair ? this.fair.setSeed(player.id, msg.seed) : null;
       case 'reveal': return this.fair ? this.fair.rotate() : null;
       default: return 'Unknown action';
@@ -123,12 +123,13 @@ export class RouletteTable {
     return placed ? null : 'Could not repeat those bets';
   }
 
-  rebuy(player) {
-    if (player.bank + totalOnTable(player.bets) >= this.buyIn / 2) return `Rebuy opens when you are under $${this.buyIn / 2}`;
-    player.bank += this.buyIn;
-    player.rebuys++;
+  /** Free top-up: any whole amount up to $5,000, at any time. */
+  loadUp(player, raw) {
+    const amt = raw === undefined ? this.buyIn : raw;
+    if (!Number.isInteger(amt) || amt < 1 || amt > 5000) return `Add between $1 and $${5000}`;
+    player.bank += amt; player.bought += amt; player.rebuys++;
     this.stats?.rebuy();
-    this.say(`${player.name} bought in for another $${this.buyIn}`);
+    this.say(`${player.name} added $${amt} in chips`);
     return null;
   }
 
@@ -170,7 +171,7 @@ export class RouletteTable {
       n: this.n, spinGapMs: SPIN_GAP_MS,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, bank: p.bank, bets: p.bets, connected: p.connected,
-        rebuys: p.rebuys, lastNet: p.lastNet, canRepeat: Object.keys(p.lastBets).length > 0,
+        rebuys: p.rebuys, bought: p.bought, lastNet: p.lastNet, canRepeat: Object.keys(p.lastBets).length > 0,
       })),
       history: this.history, log: this.log, lastSpin: this.lastSpin, fair: this.fair ? this.fair.public() : null,
     };

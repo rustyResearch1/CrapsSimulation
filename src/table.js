@@ -59,7 +59,7 @@ export class Table {
       id: randomBytes(6).toString('hex'),
       token: randomBytes(16).toString('hex'),
       name, bank: this.buyIn, bets: {}, working: false, connected: true,
-      rebuys: 0, lastNet: 0, lastOneRoll: {}, seenAt: Date.now(),
+      rebuys: 0, bought: this.buyIn, lastNet: 0, lastOneRoll: {}, seenAt: Date.now(),
     };
     this.players.push(player);
     if (!this.shooter) this.giveDice(player);
@@ -126,7 +126,7 @@ export class Table {
       case 'working': player.working = !!msg.on; return null;
       case 'seed': return this.fair ? this.fair.setSeed(player.id, msg.seed) : null;
       case 'reveal': return !this.fair ? null : this.point !== 0 ? 'The seed can be revealed between hands, when the point is off' : this.fair.rotate();
-      case 'rebuy': return this.rebuy(player);
+      case 'rebuy': return this.loadUp(player, msg.amt);
       default: return 'Unknown action';
     }
   }
@@ -169,12 +169,13 @@ export class Table {
     return placed ? null : 'Could not repeat those bets';
   }
 
-  rebuy(player) {
-    if (player.bank + totalOnTable(player.bets) >= this.buyIn / 2) return `Rebuy opens when you are under $${this.buyIn / 2}`;
-    player.bank += this.buyIn;
-    player.rebuys++;
+  /** Free top-up: any whole amount up to $5,000, at any time. */
+  loadUp(player, raw) {
+    const amt = raw === undefined ? this.buyIn : raw;
+    if (!Number.isInteger(amt) || amt < 1 || amt > 5000) return `Add between $1 and $${5000}`;
+    player.bank += amt; player.bought += amt; player.rebuys++;
     this.stats?.rebuy();
-    this.say(`${player.name} bought in for another $${this.buyIn}`);
+    this.say(`${player.name} added $${amt} in chips`);
     return null;
   }
 
@@ -259,7 +260,7 @@ export class Table {
       shooterAt: this.shooterAt, now: Date.now(), idleMs: SHOOTER_IDLE_MS,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, bank: p.bank, bets: p.bets, working: p.working,
-        connected: p.connected, rebuys: p.rebuys, lastNet: p.lastNet,
+        connected: p.connected, rebuys: p.rebuys, bought: p.bought, lastNet: p.lastNet,
         canRepeat: Object.keys(p.lastOneRoll).length > 0,
       })),
       history: this.history, log: this.log, lastRoll: this.lastRoll, fair: this.fair ? this.fair.public() : null,

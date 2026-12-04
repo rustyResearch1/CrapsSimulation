@@ -355,7 +355,7 @@ function render() {
 
   // players strip
   $('#players').replaceChildren(...state.players.map((x) => {
-    const net = x.bank + total(x.bets) - state.buyIn * (1 + x.rebuys);
+    const net = x.bank + total(x.bets) - (x.bought ?? state.buyIn * (1 + x.rebuys));
     return h('button', { class: 'pl' + (x.id === myId ? ' me' : '') + (x.id === state.shooterId ? ' shooter' : '') + (x.connected ? '' : ' away'),
       on: { click: () => openSheet({ type: 'player', id: x.id }) } },
       h('div', { class: 'nm' }, x.id === state.shooterId ? '🎲 ' : '', x.name, x.id === myId ? ' (you)' : ''),
@@ -398,7 +398,7 @@ function render() {
   SPOTS.passOdds.querySelector('.s').textContent = on ? `up to ${ODDS_MULT[state.point]}x · pays ${oddsPay(state.point)}` : '3x · 4x · 5x';
 
   // dock
-  const onTable = total(p.bets), net = p.bank + onTable - state.buyIn * (1 + p.rebuys);
+  const onTable = total(p.bets), net = p.bank + onTable - (p.bought ?? state.buyIn * (1 + p.rebuys));
   $('#bank').textContent = money(p.bank);
   $('#onTable').textContent = money(onTable);
   const netEl = $('#net'); netEl.textContent = signed(net); netEl.className = net > 0 ? 'pos' : net < 0 ? 'neg' : '';
@@ -485,10 +485,10 @@ function renderSheet() {
   } else if (sheet.type === 'player') {
     const x = state.players.find((q) => q.id === sheet.id);
     if (!x) return closeSheet();
-    const net = x.bank + total(x.bets) - state.buyIn * (1 + x.rebuys);
+    const net = x.bank + total(x.bets) - (x.bought ?? state.buyIn * (1 + x.rebuys));
     wrap.append(head(x.name + (x.id === myId ? ' (you)' : '')));
     const list = h('div', { class: 'list' },
-      h('div', null, `Chips ${money(x.bank)} · on table ${money(total(x.bets))} · session ${signed(net)}${x.rebuys ? ` · ${x.rebuys} rebuy${x.rebuys > 1 ? 's' : ''}` : ''}`),
+      h('div', null, `Chips ${money(x.bank)} · on table ${money(total(x.bets))} · session ${signed(net)}${x.rebuys ? ` · bought in ${money(x.bought ?? 0)}` : ''}`),
       !x.connected && h('div', null, 'Away from the table'));
     const keys = Object.keys(x.bets);
     if (!keys.length) list.append(h('div', null, 'No bets on the table'));
@@ -521,7 +521,7 @@ function renderSheet() {
       h('button', { class: 'btn ghost', on: { click: () => { send({ t: 'clear' }); undo = []; closeSheet(); } } }, 'Take down all my bets'),
       (iShoot || stalled()) && state.point === 0 && state.players.length > 1 &&
         h('button', { class: 'btn ghost', on: { click: () => { send({ t: 'pass' }); closeSheet(); } } }, iShoot ? 'Pass the dice' : 'Move the dice on'),
-      h('button', { class: 'btn ghost', on: { click: () => { send({ t: 'rebuy' }); closeSheet(); } } }, `Rebuy ${money(state.buyIn)} (when under ${money(state.buyIn / 2)})`),
+      chipLoader(send, closeSheet),
       h('button', { class: 'btn ghost', style: 'color:var(--lose)', on: { click: () => send({ t: 'leave' }) } }, 'Leave table')));
   } else if (sheet.type === 'fair') {
     wrap.append(head('Provably fair'), Fair.sheet(state, myId, send, renderSheet));
@@ -564,7 +564,7 @@ function guideNode(tab) {
       'Undo takes back your last chip. Take down, then a spot, removes that whole bet. Repeat re-bets last roll\'s one-roll bets.',
       'The small "2× $30" on a spot is what other players have there. Tap a player at the top to see all their bets.',
       'The shooter needs a Pass Line or Don\'t Pass bet to come out. If the shooter stalls for 20 seconds, anyone can roll for them.',
-      `Everyone starts with ${money(state.buyIn)}. Table minimum ${money(state.min)}, maximum ${money(state.max)}; props take $1 chips. Rebuy from the menu when you drop under ${money(state.buyIn / 2)}.`]),
+      `Everyone starts with ${money(state.buyIn)}. Table minimum ${money(state.min)}, maximum ${money(state.max)}; props take $1 chips. Add free chips from the menu any time, up to $5,000 at a time.`]),
     H('The dice'),
     P('Every roll comes from a secret seed the server locks in before you bet, mixed with a seed from each player\'s device. After each hand the seed is revealed and you can recompute every roll: Menu, then Provably fair. Each die is an unbiased 1 to 6 and each roll is independent of the last. There are no hot or cold streaks built in, only the ones chance produces.'));
 

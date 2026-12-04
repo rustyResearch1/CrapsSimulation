@@ -106,7 +106,7 @@ export function start(def) {
     $('#gameName').textContent = def.title;
     document.title = def.title + ' Table';
     $('#players').replaceChildren(...c.view.players.map((x) => {
-      const netv = x.bank + (x.on ?? def.onTable(x, state)) - state.buyIn * (1 + x.rebuys);
+      const netv = x.bank + (x.on ?? def.onTable(x, state)) - (x.bought ?? state.buyIn * (1 + x.rebuys));
       return h('button', { class: 'pl' + (x.id === myId ? ' me' : '') + (def.isTurn(state, x.id) ? ' shooter' : '') + (x.connected ? '' : ' away'), on: { click: () => openSheet({ type: 'player', id: x.id }) } },
         h('div', { class: 'nm' }, x.name, x.id === myId ? ' (you)' : ''), h('div', { class: 'bk' }, money(x.bank)),
         h('div', { class: 'nt ' + (netv > 0 ? 'pos' : netv < 0 ? 'neg' : '') }, signed(netv)));
@@ -115,10 +115,10 @@ export function start(def) {
     $('#phase').replaceChildren(...[].concat(head.phase));
     $('#call').textContent = head.call;
     const mine = $('#mine'); mine.textContent = head.mine || ''; mine.className = head.mineClass || '';
-    const felt = $('#felt'); felt.className = def.feltClass; felt.replaceChildren(...[].concat(def.felt(c)));
+    const felt = $('#felt'); felt.className = def.feltClass; felt.replaceChildren(...[].concat(def.felt(c)).filter(Boolean));
     $('#hand').replaceChildren(...[].concat(def.hand ? def.hand(c) || [] : []));
 
-    const onTable = c.meView.on ?? def.onTable(c.meView, state), netv = c.meView.bank + onTable - state.buyIn * (1 + p.rebuys);
+    const onTable = c.meView.on ?? def.onTable(c.meView, state), netv = c.meView.bank + onTable - (p.bought ?? state.buyIn * (1 + p.rebuys));
     $('#bank').textContent = money(c.meView.bank);
     $('#onTable').textContent = money(onTable);
     const netEl = $('#net'); netEl.textContent = signed(netv); netEl.className = netv > 0 ? 'pos' : netv < 0 ? 'neg' : '';
@@ -144,9 +144,9 @@ export function start(def) {
     if (sheet.type === 'player') {
       const x = state.players.find((q) => q.id === sheet.id);
       if (!x) return closeSheet();
-      const on = def.onTable(x, state), netv = x.bank + on - state.buyIn * (1 + x.rebuys);
+      const on = def.onTable(x, state), netv = x.bank + on - (x.bought ?? state.buyIn * (1 + x.rebuys));
       wrap.append(sheetHead(x.name + (x.id === myId ? ' (you)' : '')), h('div', { class: 'list' },
-        h('div', null, `Chips ${money(x.bank)} · on table ${money(on)} · session ${signed(netv)}${x.rebuys ? ` · ${x.rebuys} rebuy${x.rebuys > 1 ? 's' : ''}` : ''}`),
+        h('div', null, `Chips ${money(x.bank)} · on table ${money(on)} · session ${signed(netv)}${x.rebuys ? ` · bought in ${money(x.bought ?? 0)}` : ''}`),
         !x.connected && h('div', null, 'Away from the table'), def.betLines(x, state).map((t) => h('div', null, t))));
     } else if (sheet.type === 'log') {
       wrap.append(sheetHead('Table log'));
@@ -165,7 +165,7 @@ export function start(def) {
         h('button', { class: 'btn ghost', on: { click: () => openSheet({ type: 'log' }) } }, `Table log & my last ${def.noun}`),
         h('button', { class: 'btn ghost', on: { click: () => openSheet({ type: 'fair' }) } }, 'Provably fair: verify the shuffle'),
         h('button', { class: 'btn ghost', on: { click: () => openSheet({ type: 'guide', tab: def.guideTabs[0][0] }) } }, 'Guide: rules, payouts & FAQ'),
-        h('button', { class: 'btn ghost', on: { click: () => { send({ t: 'rebuy' }); closeSheet(); } } }, `Rebuy ${money(state.buyIn)} (when under ${money(state.buyIn / 2)})`),
+        chipLoader(send, closeSheet),
         h('button', { class: 'btn ghost', style: 'color:var(--lose)', on: { click: () => send({ t: 'leave' }) } }, 'Leave table')));
     } else if (sheet.type === 'guide') {
       wrap.append(sheetHead(def.title + ' guide'),

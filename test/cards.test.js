@@ -111,10 +111,10 @@ test('blackjack table: full hand with split, double, insurance and turn order', 
   assert.equal(t.snapshot().dealer[1].c, null);                         // hole card hidden
   assert.match(t.act(b, { t: 'hit' }), /Ann's turn/);
   assert.equal(t.act(a, { t: 'split' }), null);                         // 8,8 -> [8,3] and [8,T]
-  assert.equal(a.hands.length, 2); assert.equal(a.bank, 980);
+  assert.equal(t.handsOf(a).length, 2); assert.equal(a.bank, 980);
   assert.equal(t.act(a, { t: 'double' }), null);                        // 11 doubles, draws K -> 21
-  assert.equal(a.hands[0].bet, 20); assert.equal(a.bank, 970);
-  assert.deepEqual(t.turn, { id: a.id, hand: 1 });
+  assert.equal(t.handsOf(a)[0].bet, 20); assert.equal(a.bank, 970);
+  assert.deepEqual(t.turn, { id: a.id, seat: 0, hand: 1 });
   assert.equal(t.act(a, { t: 'stand' }), null);                         // 18
   assert.equal(t.turn.id, b.id);
   assert.equal(t.act(b, { t: 'stand' }), null);                         // 19; dealer 16 draws 5 -> 21
@@ -123,7 +123,7 @@ test('blackjack table: full hand with split, double, insurance and turn order', 
   assert.equal(a.bank, 970 + 20);                                       // doubled 21 pushes, 18 loses
   assert.equal(b.bank, 980);
   assert.equal(t.snapshot().dealer[1].c, 'TD');
-  assert.equal(t.act(b, { t: 'repeat' }), null); assert.equal(b.bet, 20);
+  assert.equal(t.act(b, { t: 'repeat' }), null); assert.equal(t.pending(b), 20); assert.equal(t.seats[1].owner, b.id);
 
   const u = new BlackjackTable('BJ', { cards: ['TS', 'AD', '9H', 'KC'] });  // dealer shows an ace and has blackjack
   const c = u.addPlayer('Cy').player;
@@ -145,7 +145,7 @@ test('card tables: fair shoes verify, the hole card never leaks, chips are conse
     let guard = 0;
     while (t.phase !== 'bet' && guard++ < 60) {
       if (t.phase === 'insurance') { t.act(a, { t: 'insure', on: false }); t.act(b, { t: 'insure', on: i % 2 === 0 }); continue; }
-      const owner = t.player(t.turn.id), hand = owner.hands[t.turn.hand];
+      const owner = t.player(t.turn.id), hand = t.seats[t.turn.seat].hands[t.turn.hand];
       assert.equal(t.snapshot().dealer[1].c, null, 'hole card is off the wire');
       assert.equal(t.fair.epochData(t.fair.id).rolls.length, t.fair.rolls.length - 1, 'the live round is not in the public roll log');
       const m = { H: 'hit', S: 'stand', D: 'double', P: 'split' }[require_move(hand, t)];
@@ -166,7 +166,7 @@ test('card tables: fair shoes verify, the hole card never leaks, chips are conse
   assert.ok(v.hashOk && v.bad.length === 0 && v.checked === 10, 'baccarat shoe verifies');
   assert.match(c.act(p, { t: 'bet', key: 'dragon', amt: 5 }), /Unknown/);
 });
-function require_move(hand, t) { return bj.basicStrategy({ cards: hand.cards.map((x) => x.c), split: hand.split, splitAces: hand.splitAces }, t.dealer[0].c, t.player(t.turn.id).hands.length); }
+function require_move(hand, t) { return bj.basicStrategy({ cards: hand.cards.map((x) => x.c), split: hand.split, splitAces: hand.splitAces }, t.dealer[0].c, t.seats[t.turn.seat].hands.length); }
 
 test('shoe mode: one shuffle is dealt down to the cut card, then revealed and verified', async () => {
   const { BlackjackTable } = await import('../src/blackjack-table.js');
@@ -191,7 +191,7 @@ test('shoe mode: one shuffle is dealt down to the cut card, then revealed and ve
     const s = t.snapshot();
     if (t.live) { assert.ok(s.shoe.left < lastLeft, 'the shoe runs down'); lastLeft = s.shoe.left; assert.equal(typeof s.count, 'number'); }
     hands++;
-    seen.push(...t.dealer.map((x) => x.c), ...t.players.flatMap((p) => p.hands.flatMap((h) => h.cards.map((x) => x.c))));
+    seen.push(...t.dealer.map((x) => x.c), ...t.seats.flatMap((p) => p.hands.flatMap((h) => h.cards.map((x) => x.c))));
   }
   assert.ok(hands > 20, `a shoe lasts many hands (${hands})`);
   const epoch = t.fair.epochData(1);
@@ -202,4 +202,39 @@ test('shoe mode: one shuffle is dealt down to the cut card, then revealed and ve
   assert.ok(Math.max(...Object.values(counts)) <= 6, 'no card appears more than six times in a six-deck shoe');
   const v = await verifyEpoch(epoch, { sha256hex, hmac }, {});
   assert.deepEqual([v.hashOk, v.seedsOk, v.bad.length], [true, true, 0]);
+});
+
+test('blackjack seats: one player on several seats, open seats, top-ups', async () => {
+  const { BlackjackTable } = await import('../src/blackjack-table.js');
+  // deal order: seat 1 (Ann), seat 3 (Ann), seat 5 (Bob), dealer; then again
+  const t = new BlackjackTable('BJ', { cards: ['TS', '9H', '5D', '6C', 'KS', '8D', 'TC', 'TH', 'QS', '5S'] });
+  const a = t.addPlayer('Ann').player, b = t.addPlayer('Bob').player;
+  assert.equal(t.act(a, { t: 'bet', seat: 0, amt: 10 }), null);
+  assert.equal(t.act(a, { t: 'bet', seat: 2, amt: 20 }), null);
+  assert.match(t.act(b, { t: 'bet', seat: 2, amt: 5 }), /Ann has that seat/);
+  assert.equal(t.act(b, { t: 'bet', seat: 4, amt: 30 }), null);
+  assert.equal(t.act(b, { t: 'bet', seat: 7, amt: 30 }), 'No such seat');
+  assert.equal(a.bank, 970); assert.equal(t.snapshot().players[0].on, 30);
+  assert.equal(t.act(a, { t: 'deal' }), null);
+  assert.deepEqual(t.turn, { id: a.id, seat: 0, hand: 0 });          // T,K = 20
+  t.act(a, { t: 'stand' });
+  assert.deepEqual(t.turn, { id: a.id, seat: 2, hand: 0 });          // 9,8 = 17
+  t.act(a, { t: 'stand' });
+  assert.deepEqual(t.turn, { id: b.id, seat: 4, hand: 0 });          // 5,T = 15
+  t.act(b, { t: 'hit' });                                            // draws Q: bust
+  assert.equal(t.phase, 'bet');                                      // dealer 6,T = 16 draws... nothing left to beat? Ann is live, so dealer draws
+  assert.equal(t.last.results[a.id].events.length, 2);
+  assert.match(t.last.results[a.id].events[0].label, /Seat 1/);
+  assert.equal(t.last.results[b.id].net, -30);
+  // Ann leaves seat 3 empty next hand: it opens up for Bob
+  assert.equal(t.act(a, { t: 'bet', seat: 0, amt: 10 }), null);
+  assert.equal(t.act(b, { t: 'bet', seat: 2, amt: 10 }), null);
+  assert.equal(t.seats[2].owner, b.id);
+  assert.equal(t.act(b, { t: 'remove', seat: 2 }), null); assert.equal(t.seats[2].owner, null);
+  // top-ups: any amount up to 5,000, any time
+  const before = a.bank;
+  assert.equal(t.act(a, { t: 'rebuy', amt: 2500 }), null); assert.equal(a.bank, before + 2500); assert.equal(a.bought, 3500);
+  assert.match(t.act(a, { t: 'rebuy', amt: 5001 }), /between/); assert.match(t.act(a, { t: 'rebuy', amt: 0 }), /between/); assert.match(t.act(a, { t: 'rebuy', amt: 1.5 }), /between/);
+  t.removePlayer(a.id);
+  assert.ok(t.seats.every((s) => s.owner !== a.id));
 });

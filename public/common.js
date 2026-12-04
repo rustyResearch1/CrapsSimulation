@@ -101,3 +101,16 @@ function createNet({ onMessage, onStatus, hello, wanted }) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !open && wanted()) connect(); });
   return { connect, send, get open() { return open; }, get mode() { return mode; } };
 }
+
+// ---------- free chip top-up (same control in every chip game) ----------
+let loadDraft = '', loadFocus = false;
+/** Quick amounts plus a custom box. Sends { t: 'rebuy', amt } and calls done(). The draft survives sheet re-renders. */
+function chipLoader(send, done) {
+  const add = (amt) => { if (!Number.isInteger(amt) || amt < 1 || amt > 5000) return toast('Add between $1 and $5,000'); send({ t: 'rebuy', amt }); loadDraft = ''; loadFocus = false; toast(`Added ${money(amt)} in chips`); done && done(); };
+  const input = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '5000', placeholder: 'Any amount', 'aria-label': 'Chips to add', value: loadDraft,
+    on: { input: (e) => { loadDraft = e.target.value; }, focus: () => { loadFocus = true; }, blur: () => { setTimeout(() => { if (document.activeElement !== input && input.isConnected) loadFocus = false; }, 0); }, keydown: (e) => { if (e.key === 'Enter') add(Number(loadDraft)); } } });
+  if (loadFocus) setTimeout(() => { input.focus(); }, 0);
+  return h('div', { class: 'loader' }, h('div', { class: 'loader-h' }, 'Add chips', h('small', null, 'free · up to $5,000 at a time')),
+    h('div', { class: 'loader-q' }, [100, 500, 1000, 2500, 5000].map((v) => h('button', { on: { click: () => add(v) } }, '+' + money(v)))),
+    h('div', { class: 'loader-c' }, input, h('button', { on: { click: () => add(Number(loadDraft)) } }, 'Add')));
+}
