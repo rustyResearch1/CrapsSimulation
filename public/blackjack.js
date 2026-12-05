@@ -2,7 +2,7 @@
 // Tap any open seat to bet there: friends can each take one, or one player can play several.
 import { start, G, shoeBits } from '/cardgame.js';
 import { value, basicStrategy, canSplit, canDouble } from '/shared/blackjack.js';
-import { trueCount, betUnits, edgeAt, deviation, takeInsurance, SPREADS } from '/shared/counting.js';
+import { hiLo, trueCount, betUnits, edgeAt, deviation, takeInsurance, SPREADS } from '/shared/counting.js';
 import { simulateCounting } from '/shared/bjsim.js';
 
 const rid = (s) => (s.phase === 'bet' ? s.n : s.n + 1);           // the round the cards on the felt belong to
@@ -35,6 +35,26 @@ function onState(s, prev, myId) {
     if (res) { track.push({ ...dealt, net: res.net }); if (track.length > 3000) track = track.slice(-3000); store.set('bj.track', track); }
     dealt = null;
   }
+}
+/** The always-on explainer: how each card is tagged, how the count on the felt was reached, and what to bet. */
+function countCard(c) {
+  const s = c.state, show = !hidden(), run = s.count, left = s.shoe.left / 52, tc = tcOf(s), u = betUnits(tc, spread);
+  const seen = keyed(s, [...s.dealer, ...s.seats.flatMap((x) => x.hands.flatMap((hd) => hd.cards))]).filter((x) => x.c && c.landed(x));
+  const low = seen.filter((x) => hiLo(x.c) > 0).length, high = seen.filter((x) => hiLo(x.c) < 0).length, mid = seen.length - low - high;
+  const steps = [1, 2, 4, 6, 8, 10, 12].filter((v, i, a) => v <= spread || a[i - 1] < spread).map((v) => Math.min(v, spread)).filter((v, i, a) => a.indexOf(v) === i);
+  const at = (i) => (i === 0 ? '+1 or less' : i === steps.length - 1 ? `+${i + 1} and up` : `+${i + 1}`);
+  return h('aside', { class: 'countCard' },
+    h('h4', null, 'How the count works'),
+    h('div', { class: 'tags' }, h('div', null, h('b', { class: 'p' }, '+1'), '2 3 4 5 6'), h('div', null, h('b', null, '0'), '7 8 9'), h('div', null, h('b', { class: 'm' }, '−1'), '10 J Q K A')),
+    h('p', null, 'Add each card as it lands. A high count means more tens and aces are left, which is good for you.'),
+    h('h4', null, 'Right now'),
+    !show ? h('p', null, 'Hidden while Quiz me is on. Tap the count on the table to check yourself.') : [
+      seen.length ? h('p', null, `Cards on the table: ${low} low (${sgn(low)}), ${mid} neutral, ${high} high (${sgn(-high)}) = ${sgn(low - high)} this hand.`) : null,
+      h('p', null, h('b', null, `Running count ${sgn(run)}`), ` since the shuffle.`),
+      h('p', null, h('b', null, `True count ${sgn(tc, 1)}`), ` = ${sgn(run)} ÷ ${left.toFixed(1)} decks left.`)],
+    h('h4', null, `Bet size (unit ${money(unit)})`),
+    h('table', null, steps.map((v, i) => h('tr', { class: show && u === v ? 'on' : '' }, h('td', null, `True ${at(i)}`), h('td', null, `${v} unit${v > 1 ? 's' : ''}`), h('td', null, money(v * unit))))),
+    h('p', { class: 'dim' }, 'Below +2 the house has the edge, so bet the minimum. Each point above adds about half a percent in your favour. Change unit and spread in Menu → Count report.'));
 }
 function report(c, rerender) {
   const s = c.state, d = h('div', { class: 'guide' }), cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
@@ -146,7 +166,8 @@ function hand(c) {
     return [h('div', { class: 'betPad' },
       h('div', { class: 'note', style: 'font-size:13.5px;color:var(--ink);font-weight:700' }, sitting ? 'You are sitting this hand out' : mine ? `You are on ${mine} seat${mine > 1 ? 's' : ''} · ${money(me.on)} down` : 'Tap a seat on the table to bet'),
       h('div', { class: 'note' }, sitting ? 'Bets open after this hand.' : `Tap more open seats to play several hands · $${s.min}–$${s.max.toLocaleString('en-US')} a seat`),
-      !sitting && counting(s) && c.revealed ? h('div', { class: 'hintLine' }, hidden() ? 'Work out the true count, then tap the count to check' : `Count says bet ${money(betUnits(tcOf(s), spread) * unit)} a seat (${betUnits(tcOf(s), spread)} unit${betUnits(tcOf(s), spread) > 1 ? 's' : ''}) · edge about ${sgn(edgeAt(tcOf(s)), 1)}%`) : null)];
+      !sitting && counting(s) && c.revealed ? h('div', { class: 'hintLine', style: 'margin-top:0' }, hidden() ? 'Work out the true count, then tap the count to check' : `Count says bet ${money(betUnits(tcOf(s), spread) * unit)} a seat (${betUnits(tcOf(s), spread)} unit${betUnits(tcOf(s), spread) > 1 ? 's' : ''}) · edge about ${sgn(edgeAt(tcOf(s)), 1)}%`) : null),
+      counting(s) ? countCard(c) : null].filter(Boolean);
   }
   const turn = s.turn && s.turn.id === c.myId ? s.turn : null;
   const els = [h('div', { class: 'myHands' }, seats.flatMap((seat) => seat.hands.map((hd, k) => {
@@ -168,6 +189,7 @@ function hand(c) {
     else if (a && coach) tip = `Coach: basic strategy says ${a}`;
   }
   els.push(h('div', { class: 'hintLine' }, tip));
+  if (counting(s)) els.push(countCard(c));
   return els;
 }
 

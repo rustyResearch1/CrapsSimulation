@@ -107,3 +107,20 @@
 .myHand.tight{--cw:38px;--ch:54px;min-width:0;padding:6px 8px;gap:4px}
 .myHand.tight .meta{font-size:10.5px}
 .myHands{gap:6px}
+
+/* counting explainer: under the table on a phone, beside it on a wide screen */
+.countCard{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:#0c1814;border:1px solid #33503f;color:#fff;font-size:13px;line-height:1.45}
+.countCard h4{margin:10px 0 5px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.countCard h4:first-child{margin-top:0}
+.countCard p{margin:0 0 4px}
+.countCard p.dim{color:#b9c8bf;font-size:12px;margin-top:6px}
+.countCard .tags{display:grid;grid-template-columns:1.1fr .8fr 1.2fr;gap:6px;margin-bottom:6px}
+.countCard .tags div{background:#16261f;border-radius:8px;padding:6px 4px;text-align:center;font-weight:700;letter-spacing:.06em}
+.countCard .tags b{display:block;font-size:17px;color:#fff}
+.countCard .tags b.p{color:#6fe3a0}.countCard .tags b.m{color:#ff9d95}
+.countCard table{width:100%;border-collapse:collapse}
+.countCard td{padding:3px 6px;font-variant-numeric:tabular-nums}
+.countCard td:nth-child(n+2){text-align:right}
+.countCard tr.on td{background:var(--gold);color:#2a1c05;font-weight:800}
+.countCard tr.on td:first-child{border-radius:6px 0 0 6px}.countCard tr.on td:last-child{border-radius:0 6px 6px 0}
+@media (min-width:1320px){.countCard{position:fixed;top:118px;left:calc(50% + 372px);width:270px;margin:0;max-height:calc(100vh - 140px);overflow:auto}}
