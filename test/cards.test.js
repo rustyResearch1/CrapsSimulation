@@ -238,3 +238,32 @@ test('blackjack seats: one player on several seats, open seats, top-ups', async 
   t.removePlayer(a.id);
   assert.ok(t.seats.every((s) => s.owner !== a.id));
 });
+
+test('counting: Hi-Lo, the bet ramp, index plays, 8-deck tables and the simulator', async () => {
+  const { hiLo, trueCount, betUnits, deviation, takeInsurance } = await import('../shared/counting.js');
+  const { simulateCounting, mulberry } = await import('../shared/bjsim.js');
+  const { BlackjackTable } = await import('../src/blackjack-table.js');
+  assert.deepEqual(['2S', '6H', '7D', '9C', 'TS', 'KH', 'AD'].map(hiLo), [1, 1, 0, 0, -1, -1, -1]);
+  assert.equal(trueCount(8, 208), 2); assert.equal(trueCount(3, 10), 6);
+  assert.deepEqual([-2, 0, 1.9, 2, 3.5, 5, 9].map((t) => betUnits(t, 8)), [1, 1, 1, 2, 4, 8, 8]);
+  assert.equal(betUnits(9, 12), 12); assert.equal(betUnits(3, 4), 4);
+  assert.equal(deviation({ cards: ['TS', '6H'] }, 'KD', 0.2), 'S'); assert.equal(deviation({ cards: ['TS', '6H'] }, 'KD', -0.5), null);
+  assert.equal(deviation({ cards: ['TS', '2H'] }, '3D', 2), 'S'); assert.equal(deviation({ cards: ['TS', '2H'] }, '4D', -1), 'H');
+  assert.equal(deviation({ cards: ['8S', '8H'] }, 'KD', 3), null, 'pairs keep the split chart');
+  assert.equal(deviation({ cards: ['6S', '5H'] }, 'AD', 1), 'D'); assert.equal(deviation({ cards: ['AS', '5H'] }, 'TD', 5), null);
+  assert.equal(takeInsurance(3), true); assert.equal(takeInsurance(2.9), false);
+
+  const t8 = new BlackjackTable('B8', { shoe: 'shoe', decks: 8 }), t6 = new BlackjackTable('B6', { decks: 7 });
+  assert.equal(t8.snapshot().shoe.total, 416); assert.equal(t8.fair.kind, 'cards8'); assert.equal(t6.snapshot().shoe.total, 312);
+  const p = t8.addPlayer('A').player; t8.act(p, { t: 'bet', amt: 10 }); t8.act(p, { t: 'deal' });
+  const snap = t8.snapshot(), seen = [snap.dealer[0].c, ...snap.seats[0].hands[0].cards.map((x) => x.c)];
+  if (t8.phase !== 'bet') assert.equal(snap.count, seen.reduce((s, c) => s + hiLo(c), 0), 'the hole card is not in the public count');
+
+  const flat = simulateCounting({ hands: 400000, spread: 1, indexPlays: false, rng: mulberry(11) });
+  const cnt = simulateCounting({ hands: 400000, spread: 8, rng: mulberry(11) });
+  assert.ok(flat.flat.edge > -1.2 && flat.flat.edge < 0.3, `flat edge ${flat.flat.edge}`);
+  assert.equal(flat.count.avgBet, 1);
+  assert.ok(cnt.count.edge > cnt.flat.edge + 0.3, `counting ${cnt.count.edge} vs flat ${cnt.flat.edge}`);
+  const hi = cnt.buckets.find((b) => b.tc === 3), lo = cnt.buckets.find((b) => b.tc === -2);
+  assert.ok(hi.edge > lo.edge, 'a high count is better for the player than a low one');
+});

@@ -69,3 +69,7 @@ fair shoe (`cards6` / `cards8` in `shared/fair.js`).
 1v1 (or solo) on the 13-box card: 35 bonus at 63, full house 25, straights 30/40, Yatzy 50, +100 for each
 extra Yatzy. Three rolls a turn plus banked bonus rolls: one to start, and a 1-in-6 "lucky die" on the
 first roll of each turn banks another (max 3). Every roll is six fair values (`yatzy` in `shared/fair.js`).
+
+Counting practice (blackjack, "Shoe plays out", 6 or 8 decks): `shared/counting.js` has Hi-Lo, the bet ramp and a short
+list of index plays; `shared/bjsim.js` simulates flat betting against the ramp on the same cards. The table shows the
+count, the bet the ramp calls for and count plays; a report logs your hands and runs the simulator.

@@ -35,7 +35,14 @@
       <label>Shuffle</label>
       <div class="seg" id="shoeSeg">
         <button type="button" data-shoe="hand" class="on">Every hand<small>fresh shoe each deal</small></button>
-        <button type="button" data-shoe="shoe">Shoe plays out<small>cut card at 75%</small></button>
+        <button type="button" data-shoe="shoe">Shoe plays out<small>cut card at 75% · for counting</small></button>
+      </div>
+    </div>
+    <div id="deckPick" hidden>
+      <label>Shoe size</label>
+      <div class="seg" id="deckSeg">
+        <button type="button" data-decks="6" class="on">6 decks<small>312 cards</small></button>
+        <button type="button" data-decks="8">8 decks<small>416 cards</small></button>
       </div>
     </div>
     <label for="name">Your name</label>
@@ -654,6 +661,7 @@ $('#share').addEventListener('click', async () => {
 });
 
 let lobbyGame = ['roulette', 'blackjack', 'baccarat', 'yatzy'].includes(store.get('casino.game')) ? store.get('casino.game') : 'craps';
+let lobbyDecks = store.get('casino.decks') === 8 ? 8 : 6;
 let lobbyShoe = store.get('casino.shoe') === 'shoe' ? 'shoe' : 'hand';
 let lobbyWheel = store.get('casino.wheel') === 'american' ? 'american' : 'european';
 function paintLobby() {
@@ -662,8 +670,11 @@ function paintLobby() {
   $('#wheelPick').hidden = lobbyGame !== 'roulette';
   for (const b of document.querySelectorAll('#shoeSeg button')) b.classList.toggle('on', b.dataset.shoe === lobbyShoe);
   $('#shoePick').hidden = lobbyGame !== 'blackjack' && lobbyGame !== 'baccarat';
+  for (const b of document.querySelectorAll('#deckSeg button')) b.classList.toggle('on', +b.dataset.decks === lobbyDecks);
+  $('#deckPick').hidden = lobbyGame !== 'blackjack';
 }
 for (const seg of ['#gameSeg', '#gameSeg2']) $(seg).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; lobbyGame = b.dataset.game; store.set('casino.game', lobbyGame); paintLobby(); });
+$('#deckSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; lobbyDecks = +b.dataset.decks; store.set('casino.decks', lobbyDecks); paintLobby(); });
 $('#shoeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; lobbyShoe = b.dataset.shoe; store.set('casino.shoe', lobbyShoe); paintLobby(); });
 $('#wheelSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; lobbyWheel = b.dataset.wheel; store.set('casino.wheel', lobbyWheel); paintLobby(); });
 paintLobby();
@@ -673,7 +684,7 @@ function enter(kind) {
   if (!name) { $('#lobbyErr').textContent = 'Enter your name first'; $('#name').focus(); return; }
   store.set('craps.name', name);
   $('#lobbyErr').textContent = '';
-  if (kind === 'create') pending = { t: 'create', name, game: lobbyGame, wheel: lobbyWheel, shoe: lobbyShoe };
+  if (kind === 'create') pending = { t: 'create', name, game: lobbyGame, wheel: lobbyWheel, shoe: lobbyShoe, decks: lobbyDecks };
   else {
     const code = $('#codeIn').value.trim().toUpperCase();
     if (code.length !== 4) { $('#lobbyErr').textContent = 'Table codes are 4 letters'; return; }

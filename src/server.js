@@ -34,6 +34,8 @@ const STATIC = {
   '/yatzy.js': ['public/yatzy.js', JS, 'no-cache'],
   '/yatzy.css': ['public/yatzy.css', 'text/css; charset=utf-8', 'no-cache'],
   '/shared/yatzy.js': ['shared/yatzy.js', JS, 'no-cache'],
+  '/shared/counting.js': ['shared/counting.js', JS, 'no-cache'],
+  '/shared/bjsim.js': ['shared/bjsim.js', JS, 'no-cache'],
   '/lab': ['public/lab.html', 'text/html; charset=utf-8', 'no-cache'],
   '/house': ['public/house.html', 'text/html; charset=utf-8', 'no-cache'],
   '/house.js': ['public/house.js', JS, 'no-cache'],
@@ -167,7 +169,7 @@ function handle(conn, msg) {
     if (tables.size >= MAX_TABLES) return send(conn, { t: 'error', msg: 'Server is full - try again later' });
     const code = newCode();
     const table = msg.game === 'roulette' ? new RouletteTable(code, { wheel: msg.wheel, stats })
-      : msg.game === 'blackjack' ? new BlackjackTable(code, { stats, shoe: msg.shoe })
+      : msg.game === 'blackjack' ? new BlackjackTable(code, { stats, shoe: msg.shoe, decks: Number(msg.decks) })
       : msg.game === 'baccarat' ? new BaccaratTable(code, { stats, shoe: msg.shoe })
       : msg.game === 'yatzy' ? new YatzyTable(code, { stats })
       : new Table(code, { stats });

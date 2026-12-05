@@ -4,17 +4,17 @@
 // Phases: 'bet' -> (dealer shows an ace: 'insurance') -> 'play' -> settled, back to 'bet'.
 // The last round's cards stay on the felt until the next deal.
 import { CardTable } from './card-table.js';
+import { hiLo } from '../shared/counting.js';
 import { DECKS, value, isBust, isBlackjack, dealerHits, canSplit, canDouble, cardValue, settleHand } from '../shared/blackjack.js';
 
 export const SEATS = 5;
 export const TURN_IDLE_MS = 25_000;      // after this, anyone may stand a stalled player's hand
 export const INSURANCE_IDLE_MS = 15_000; // after this, anyone may close insurance
-const hiLo = (c) => ('23456'.includes(c[0]) ? 1 : 'TJQKA'.includes(c[0]) ? -1 : 0);
 const newSeat = () => ({ owner: null, bet: 0, hands: [], lastOwner: null, lastBet: 0 });
 
 export class BlackjackTable extends CardTable {
   constructor(code, opts = {}) {
-    super('blackjack', code, { decks: DECKS, ...opts });
+    super('blackjack', code, { ...opts, decks: [6, 8].includes(opts.decks) ? opts.decks : DECKS });
     this.phase = 'bet'; this.dealer = []; this.hole = false; this.turn = null; this.turnAt = 0; this.last = null; this.shoe = null; this.running = 0;
     this.seats = Array.from({ length: SEATS }, newSeat);
   }
@@ -242,7 +242,7 @@ export class BlackjackTable extends CardTable {
     return {
       ...this.base(), phase: this.phase, turn: this.turn, turnAt: this.turnAt, idleMs: TURN_IDLE_MS, insIdleMs: INSURANCE_IDLE_MS, last: this.last,
       // Hi-Lo running count of the cards everyone has seen this shoe (the face-down hole card is left out)
-      count: this.mode === 'shoe' ? this.running - (this.hole && this.dealer[1] ? hiLo(this.dealer[1].c) : 0) : null,
+      count: this.mode !== 'shoe' ? null : this.live ? this.running - (this.hole && this.dealer[1] ? hiLo(this.dealer[1].c) : 0) : 0,   // a finished shoe is about to be shuffled
       // The hole card stays face down, and off the wire, until the dealer plays.
       dealer: this.dealer.map((x, i) => (this.hole && i === 1 ? { c: null, q: x.q } : { c: x.c, q: x.q })),
       seats: this.seats.map((s) => ({ owner: s.owner, bet: s.bet, lastOwner: s.lastOwner,

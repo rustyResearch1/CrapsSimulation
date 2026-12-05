@@ -43,6 +43,7 @@ export function start(def) {
   function apply(m) {
     prev = state; state = m.state; myId = m.you;
     Fair.onState(state, send);
+    if (def.onState) def.onState(state, prev, myId);
     plan();
     if (prev && state.n > prev.n && animEnd > Date.now()) {
       frozen = { state: prev, until: animEnd };
@@ -90,7 +91,7 @@ export function start(def) {
   function ctx() {
     const old = frozen && Date.now() < frozen.until ? frozen.state : null;   // chips move only once the cards have landed
     const view = old ? { ...state, players: state.players.map((p) => { const o = old.players.find((x) => x.id === p.id); return o ? { ...p, bank: o.bank, bets: o.bets ?? p.bets, on: def.onTable(o, old) } : p; }) } : state;
-    return { state, view, myId, me: me(), meView: view.players.find((p) => p.id === myId), chip, send, cardEl, landed, revealed: revealed(), sinceReveal: Date.now() - animEnd, bet, rerender: render, snd };
+    return { state, view, myId, me: me(), meView: view.players.find((p) => p.id === myId), chip, send, cardEl, landed, openSheet, revealed: revealed(), sinceReveal: Date.now() - animEnd, bet, rerender: render, snd };
   }
   function bet(key) {
     const p = me(); if (!p) return;
@@ -167,6 +168,8 @@ export function start(def) {
         h('button', { class: 'btn ghost', on: { click: () => openSheet({ type: 'guide', tab: def.guideTabs[0][0] }) } }, 'Guide: rules, payouts & FAQ'),
         chipLoader(send, closeSheet),
         h('button', { class: 'btn ghost', style: 'color:var(--lose)', on: { click: () => send({ t: 'leave' }) } }, 'Leave table')));
+    } else if (sheet.type === 'custom') {
+      wrap.append(sheetHead(sheet.title), sheet.render(ctx(), renderSheet));
     } else if (sheet.type === 'guide') {
       wrap.append(sheetHead(def.title + ' guide'),
         h('div', { class: 'tabs' }, def.guideTabs.map(([id, name]) => h('button', { class: sheet.tab === id ? 'on' : '', on: { click: () => { sheet.tab = id; renderSheet(); el.scrollTop = 0; } } }, name))),
