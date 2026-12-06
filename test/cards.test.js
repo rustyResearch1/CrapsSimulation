@@ -83,7 +83,7 @@ test('baccarat: third-card rules', () => {
   assert.equal(r.player.length, 2); assert.equal(r.banker.length, 3);
   r = deal(['2S', '6H', '2D', 'KC', '5S', '9H']);                                        // banker 6 stands against a 5
   assert.equal(r.banker.length, 2);
-  assert.deepEqual(bac.outcome(['9S', '9H'], ['KD', '7C']), { winner: 'player', pTotal: 8, bTotal: 7, pPair: true, bPair: false });
+  assert.deepEqual(bac.outcome(['9S', '9H'], ['KD', '7C']), { winner: 'player', pTotal: 8, bTotal: 7, pPair: true, bPair: false, dragon: false, panda: false });
   const res = bac.resolve({ banker: 100, tie: 10, ppair: 5 }, { winner: 'banker', pPair: true, bPair: false });
   assert.equal(res.net, 95 - 10 + 55);
   assert.equal(bac.resolve({ player: 50, banker: 20 }, { winner: 'tie' }).net, 0);
@@ -266,4 +266,18 @@ test('counting: Hi-Lo, the bet ramp, index plays, 8-deck tables and the simulato
   assert.ok(cnt.count.edge > cnt.flat.edge + 0.3, `counting ${cnt.count.edge} vs flat ${cnt.flat.edge}`);
   const hi = cnt.buckets.find((b) => b.tc === 3), lo = cnt.buckets.find((b) => b.tc === -2);
   assert.ok(hi.edge > lo.edge, 'a high count is better for the player than a low one');
+});
+
+test('baccarat side bets: Dragon 7 and Panda 8', async () => {
+  const { outcome, resolve, checkPlace, EDGE, SIDE } = await import('../shared/baccarat.js');
+  const dragon = outcome(['2S', '3H', 'KD'], ['3S', 'TH', '4D']);       // Player 5, Banker three-card 7
+  assert.equal(dragon.dragon, true); assert.equal(dragon.panda, false);
+  assert.deepEqual(resolve({ dragon7: 10, banker: 100, panda8: 5 }, dragon), { returned: 10 + 400 + 100 + 95, net: 400 + 95 - 5, events: [{ key: 'dragon7', result: 'win', amount: 400 }, { key: 'banker', result: 'win', amount: 95 }, { key: 'panda8', result: 'lose', amount: 5 }] });
+  assert.equal(outcome(['2S', 'KH'], ['3S', '4H']).dragon, false, 'a two-card 7 is not a dragon');
+  assert.equal(outcome(['2S', '3H', 'KD'], ['7S', 'TH', 'KC']).dragon, true);
+  const panda = outcome(['2S', '3H', '3D'], ['3S', 'TH', '4D']);        // Player three-card 8 beats 7
+  assert.equal(panda.panda, true); assert.equal(resolve({ panda8: 4 }, panda).net, 100);
+  assert.equal(outcome(['4S', '4H'], ['3S', 'TH']).panda, false, 'a natural 8 is not a panda');
+  assert.equal(checkPlace({ min: 5, max: 5000 }, {}, 'dragon7', 1), null);
+  for (const k of ['dragon7', 'panda8']) { const [p, pays] = SIDE[k]; assert.ok(Math.abs(1 - p * (pays + 1) - EDGE[k]) < 0.002, k); }
 });

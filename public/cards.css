@@ -124,3 +124,6 @@
 .countCard tr.on td{background:var(--gold);color:#2a1c05;font-weight:800}
 .countCard tr.on td:first-child{border-radius:6px 0 0 6px}.countCard tr.on td:last-child{border-radius:0 6px 6px 0}
 @media (min-width:1320px){.countCard{position:fixed;top:118px;left:calc(50% + 372px);width:270px;margin:0;max-height:calc(100vh - 140px);overflow:auto}}
+
+.bacBets.two .bb{min-height:52px}
+#felt.bac .road{height:90px}

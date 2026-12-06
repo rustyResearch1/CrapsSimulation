@@ -18,20 +18,24 @@ export function playOut(draw) {
 
 export function outcome(player, banker) {
   const p = total(player), b = total(banker);
-  return { winner: p > b ? 'player' : b > p ? 'banker' : 'tie', pTotal: p, bTotal: b, pPair: player[0][0] === player[1][0], bPair: banker[0][0] === banker[1][0] };
+  const winner = p > b ? 'player' : b > p ? 'banker' : 'tie';
+  return { winner, pTotal: p, bTotal: b, pPair: player[0][0] === player[1][0], bPair: banker[0][0] === banker[1][0],
+    dragon: winner === 'banker' && b === 7 && banker.length === 3,      // Dragon 7: Banker wins with a three-card 7
+    panda: winner === 'player' && p === 8 && player.length === 3 };     // Panda 8: Player wins with a three-card 8
 }
 
 /** pays = profit per $1. Banker wins pay 19:20 (the 5% commission). */
 export const BETS = {
   player: { name: 'Player', pays: 1 }, banker: { name: 'Banker', pays: 0.95 }, tie: { name: 'Tie', pays: 8 },
   ppair: { name: 'Player pair', pays: 11 }, bpair: { name: 'Banker pair', pays: 11 },
+  dragon7: { name: 'Dragon 7', pays: 40 }, panda8: { name: 'Panda 8', pays: 25 },
 };
 export const label = (key) => (BETS[key] ? BETS[key].name : key);
 
 export function checkPlace(ctx, bets, key, amt) {
   if (!BETS[key]) return 'Unknown bet';
   if (!Number.isInteger(amt) || amt <= 0) return 'Bad amount';
-  const sum = (bets[key] || 0) + amt, side = key === 'tie' || key === 'ppair' || key === 'bpair';
+  const sum = (bets[key] || 0) + amt, side = key !== 'player' && key !== 'banker';
   if (sum < (side ? 1 : ctx.min)) return `Table minimum is $${ctx.min}`;
   if (sum > ctx.max) return `Table maximum is $${ctx.max}`;
   return null;
@@ -52,10 +56,14 @@ export function resolve(bets, o) {
     } else if (key === 'tie') { if (o.winner === 'tie') win(key, amt * 8); else lose(key); }
     else if (key === 'ppair') { if (o.pPair) win(key, amt * 11); else lose(key); }
     else if (key === 'bpair') { if (o.bPair) win(key, amt * 11); else lose(key); }
+    else if (key === 'dragon7') { if (o.dragon) win(key, amt * 40); else lose(key); }
+    else if (key === 'panda8') { if (o.panda) win(key, amt * 25); else lose(key); }
   }
   return { returned, net, events };
 }
 
 /** Published 8-deck probabilities, used for the House page's theoretical hold. */
-export const PROB = { banker: 0.458597, player: 0.446247, tie: 0.095156, pair: 0.074699 };
-export const EDGE = { banker: 0.010579, player: 0.012351, tie: 0.143596, ppair: 0.103614, bpair: 0.103614 };
+export const PROB = { banker: 0.458597, player: 0.446247, tie: 0.095156, pair: 0.074699, dragon7: 0.022534, panda8: 0.034543 };
+export const EDGE = { banker: 0.010579, player: 0.012351, tie: 0.143596, ppair: 0.103614, bpair: 0.103614, dragon7: 0.0761, panda8: 0.1019 };
+/** Side bets that do not depend on who wins the main bet: [chance of winning, pays]. */
+export const SIDE = { ppair: [PROB.pair, 11], bpair: [PROB.pair, 11], dragon7: [PROB.dragon7, 40], panda8: [PROB.panda8, 25] };

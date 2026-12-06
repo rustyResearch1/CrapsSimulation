@@ -1,6 +1,6 @@
 // One baccarat table. Everyone bets on the same coup; anyone seated can deal.
 import { CardTable } from './card-table.js';
-import { DECKS, playOut, outcome, resolve, checkPlace, label, BETS, PROB, EDGE } from '../shared/baccarat.js';
+import { DECKS, playOut, outcome, resolve, checkPlace, label, BETS, PROB, EDGE, SIDE } from '../shared/baccarat.js';
 
 export const DEAL_GAP_MS = 4100;   // the longest dealing animation (six cards); no new coup until the cards are down
 const CARD_MS = 720;
@@ -79,7 +79,7 @@ export class BaccaratTable extends CardTable {
         const e = r.events.find((x) => x.key === key), x = e.result === 'win' ? -e.amount : e.result === 'lose' ? amt : 0;
         f.n++; f.handle += amt; f.hold += x; f.expected += amt * EDGE[key];
         handle += amt; hold += x; expected += amt * EDGE[key];
-        if (key === 'ppair' || key === 'bpair') { const v = amt * amt * (PROB.pair * 121 + (1 - PROB.pair) - EDGE[key] ** 2); f.variance += v; variance += v; }
+        if (SIDE[key]) { const [pr, pays] = SIDE[key], v = amt * amt * (pr * pays * pays + (1 - pr) - EDGE[key] ** 2); f.variance += v; variance += v; }
         else for (const w of ['player', 'banker', 'tie']) main[w] += resolve({ [key]: amt }, { winner: w }).net * -1;
       }
       p.bets = {}; p.bank += r.returned; p.lastNet = r.net;
@@ -90,7 +90,7 @@ export class BaccaratTable extends CardTable {
     variance += PROB.player * main.player ** 2 + PROB.banker * main.banker ** 2 + PROB.tie * main.tie ** 2 - mean * mean;
     this.stats?.round('baccarat', {}, { handle, hold, expected, variance, families: fam });
 
-    const said = o.winner === 'tie' ? `Tie, ${o.pTotal} all` : `${o.winner === 'player' ? 'Player' : 'Banker'} wins, ${Math.max(o.pTotal, o.bTotal)} over ${Math.min(o.pTotal, o.bTotal)}`;
+    const said = (o.winner === 'tie' ? `Tie, ${o.pTotal} all` : `${o.winner === 'player' ? 'Player' : 'Banker'} wins, ${Math.max(o.pTotal, o.bTotal)} over ${Math.min(o.pTotal, o.bTotal)}`) + (o.dragon ? ' · Dragon 7!' : o.panda ? ' · Panda 8!' : '');
     this.say(`${by.name} dealt: ${said}`);
     this.history.unshift(o.winner[0].toUpperCase()); if (this.history.length > 60) this.history.length = 60;
     this.last = { n: this.n, player, banker, ...o, call: said, results };

@@ -61,7 +61,7 @@ red/black, even/odd, low/high. No la partage or en prison; no call (racetrack) b
 Blackjack: five seats (take one each, or play several yourself), 6 decks, dealer stands on all 17s, blackjack pays 3:2, double any two
 cards, double after split, split to 4 hands, split aces get one card, insurance 2:1, no surrender.
 Both card games can be opened with "Shoe plays out": one shuffle is dealt down to a cut card at 75%, then
-revealed and reshuffled (blackjack shows a Hi-Lo count trainer in that mode). Baccarat: 8-deck punto banco, Banker pays 0.95:1, Tie 8:1, pairs 11:1. Both deal from a provably
+revealed and reshuffled (blackjack shows a Hi-Lo count trainer in that mode). Baccarat: 8-deck punto banco, Banker pays 0.95:1, Tie 8:1, pairs 11:1, Dragon 7 40:1, Panda 8 25:1. Both deal from a provably
 fair shoe (`cards6` / `cards8` in `shared/fair.js`).
 
 ## Yatzy
